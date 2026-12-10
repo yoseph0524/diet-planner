@@ -211,10 +211,16 @@ h2{font-size:18px;margin:34px 0 10px}
 .srch{font-size:16px;min-height:48px;border-width:1.5px}
 .rc{padding:18px 20px}.sl{font-size:13px}.li{font-size:15px}
 .note{font-size:12px;line-height:1.6}
+/* Food chips: name only; non-fixed foods fold */
+.chip{min-height:44px;justify-content:center}.chip.fav{border-color:var(--line)}
+.more{margin-top:12px}.more summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--mute);font-size:14px}
+.more summary::-webkit-details-marker{display:none}.more summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.more[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
 /* Undo toast: fully off-screen and invisible when not showing */
 .toast{transition:transform .25s,opacity .25s,visibility 0s .25s}
 .toast:not(.on){transform:translate(-50%,calc(100% + 60px + env(safe-area-inset-bottom)));opacity:0;visibility:hidden;pointer-events:none}
 .toast.on{opacity:1;visibility:visible;transition:transform .25s,opacity .25s}
+.toast{width:max-content;max-width:calc(100vw - 32px)}#tmsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Meals in the to-do list */
 .tk.ml .tt b{color:var(--acc)}
 .li{grid-template-columns:30px minmax(0,1fr) auto 36px}
@@ -255,11 +261,11 @@ const SEED=[
   ["s_chipotle_bowl","치폴레 치킨볼 반 그릇","내 주문의 절반",620,80,43,16.5],
   ["s_eggmcmuffin","에그 맥머핀","1개",310,30,17,13],
   ["s_mccrispy2","디럭스 스파이시 맥크리스피 (패티 2장)","1개 (추정치)",800,61,47,42],
-  ["s_combo_breakfast","아침 고정 (고구마 2 + 닭가슴살)","누르면 아침에 기록",480,72,33,3.5,"아침"],
-  ["s_combo_snack","간식 고정 (쉐이크 + 고구마)","누르면 간식에 기록",295,35,33,3,"간식"]
+  ["s_combo_breakfast","아침 고정","고구마 2 + 닭가슴살",480,72,33,3.5,"아침"],
+  ["s_combo_snack","간식 고정","쉐이크 + 고구마",295,35,33,3,"간식"]
 ];
 /* Corrections to earlier seeds, applied only if the user has not edited that food. */
-const UPD=[["s_sweetpotato",180,{unit:"1개 약 150g (추정치)",kcal:135,c:31,p:3,f:0}],["s_chipotle_bowl",1240,{name:"치폴레 치킨볼 반 그릇",unit:"내 주문의 절반",kcal:620,c:80,p:43,f:16.5}]];
+const UPD=[["s_combo_breakfast",480,{name:"아침 고정",unit:"고구마 2 + 닭가슴살"}],["s_combo_snack",295,{name:"간식 고정",unit:"쉐이크 + 고구마"}],["s_sweetpotato",180,{unit:"1개 약 150g (추정치)",kcal:135,c:31,p:3,f:0}],["s_chipotle_bowl",1240,{name:"치폴레 치킨볼 반 그릇",unit:"내 주문의 절반",kcal:620,c:80,p:43,f:16.5}]];
 {const done=new Set(LS.get("meta:seeded")||[]);let ch=false;
   for(const[id,name,unit,kcal,c,p,f,slot]of SEED){if(done.has(id))continue;if(!S.uf[id]){S.uf[id]={id,name,unit,kcal,c,p,f,fav:true,...(slot?{slot}:{})};LS.set("foods:"+id,S.uf[id])}done.add(id);ch=true}
   if(ch)LS.set("meta:seeded",[...done])}
@@ -345,18 +351,19 @@ function taskLi(k,x){return `<li class="tk${x.done?" done":""}${x.id===S.pop?" p
 function addRow(k){return S.inl===k?`<form class="inl" data-k="${k}"><input id="inl" placeholder="할 일 (예: 알바 오후 5시)" autocomplete="off" aria-label="할 일"></form>`:`<button class="addr" data-a="inl" data-v="${k}"><b>+</b>할 일 추가</button>`}
 function kcalRow(k){const T=tot(day(k).meals).k,{t}=target();return `<button class="kc" data-a="open" data-v="${k}"><span>식단</span><span class="kb"><i class="${T>t?"over":""}" style="width:${Math.min(100,T/t*100)}%"></i></span><span class="num">${T?fmt(T)+" kcal":"기록하기"}</span></button>`}
 function mealRows(k){const ms=day(k).meals;return SLOTS.map(s=>{const g=ms.filter(m=>m.slot===s);if(!g.length)return"";const all=g.every(eaten),kc=g.reduce((a,m)=>a+(+m.kcal||0),0);
-  return `<li class="tk ml${all?" done":""}"><button class="ck" data-a="mtog" data-k="${k}" data-v="${s}" aria-label="${s} 먹음 표시"></button><button class="tt" data-a="open" data-v="${k}"><span><b>${s}</b>${esc(g.map(m=>m.name.replace(/^(아침|간식|점심|저녁)\s*고정\s*\((.*)\)$/,"$2")).join(", "))}</span><small>${fmt(kc)} kcal${all?"":" · 먹으면 체크"}</small></button><span></span></li>`}).join("")}
+  return `<li class="tk ml${all?" done":""}"><button class="ck" data-a="mtog" data-k="${k}" data-v="${s}" aria-label="${s} 먹음 표시"></button><button class="tt" data-a="open" data-v="${k}"><span><b>${s}</b>${esc(g.map(m=>m.name.startsWith(s)?m.name.slice(s.length).trim()||m.name:m.name).join(", "))}</span><small>${fmt(kc)} kcal${all?"":" · 먹으면 체크"}</small></button><span></span></li>`}).join("")}
 function vWeek(){const t=TODAY();return `<div class="wk">${visible().map(k=>{const d=parse(k),isT=k===t;
   return `<section class="wd${isT?" tod":""}"><h3>${isT?`<i class="dn">${d.getDate()}</i>${DOW[d.getDay()]} <em>오늘</em>`:`${DOW[d.getDay()]} <span>${d.getDate()}</span>`}</h3>${kcalRow(k)}<ul class="tl">${mealRows(k)}${tasks(k).map(x=>taskLi(k,x)).join("")}</ul>${addRow(k)}</section>`}).join("")}</div>`}
 function vMonth(){const t=TODAY(),m=parse(S.date).getMonth(),{t:T}=target();
   return `<div class="mg">${[...WK].map(w=>`<div class="mh">${w}</div>`).join("")}${visible().map(k=>{const d=parse(k),ts=tasks(k),kc=tot(day(k).meals).k;
     return `<button class="mc${d.getMonth()!==m?" out":""}${k===t?" tod":""}" data-a="open" data-v="${k}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일"><span class="d">${d.getDate()}</span>${ts.slice(0,3).map(x=>`<span class="ln${x.done?" dn":""}">${esc(x.text)}</span>`).join("")}${ts.length>3?`<span class="ln">+${ts.length-3}</span>`:""}<span class="dots">${ts.slice(0,5).map(()=>"<i></i>").join("")}</span>${kc?`<span class="kk num${kc>T?" over":""}">${fmt(kc)}</span>`:""}</button>`}).join("")}</div><p class="note">날짜를 누르면 그날 식단과 할 일을 볼 수 있어요. 숫자는 그날 먹은 칼로리.</p>`}
-function chip(f){return `<button class="chip${f.fav?" fav":""}" data-a="add" data-v="${esc(f.id)}"><span>${f.fav?"★ ":""}${esc(f.name)}</span><small>${f.unit?esc(f.unit)+" · ":""}${fmt(f.kcal*S.qty)} kcal</small></button>`}
+function chip(f){return `<button class="chip${f.fav?" fav":""}" data-a="add" data-v="${esc(f.id)}"><span>${esc(f.name)}</span></button>`}
 function matches(){const q=($("q")?.value||"").replace(/\s/g,"").toLowerCase(),all=foods();return q?all.filter(f=>f.name.replace(/\s/g,"").toLowerCase().includes(q)).sort((a,b)=>b.fav-a.fav):all}
 function chipsHTML(){const q=($("q")?.value||"").trim(),m=matches();
   if(q)return `<div class="chips">${m.map(chip).join("")}<button class="chip new" data-a="newfood"><span>+ “${esc(q)}” 새로 등록</span><small>칼로리 직접 입력</small></button></div>`;
   if(!m.length)return `<p class="empty">아직 저장한 음식이 없어요. 자주 먹는 음식을 한 번 등록해 두면 여기 버튼으로 떠요.</p>`;
-  const fv=m.filter(f=>f.fav),rest=m.filter(f=>!f.fav);return (fv.length?`<p class="ct">자주 먹는 것</p><div class="chips">${fv.map(chip).join("")}</div>`:"")+(rest.length?`<p class="ct">${fv.length?"나머지":"내 음식"}</p><div class="chips">${rest.map(chip).join("")}</div>`:"")}
+  const fix=m.filter(f=>SLOTS.includes(f.slot)),rest=m.filter(f=>!SLOTS.includes(f.slot)).sort((a,b)=>b.fav-a.fav);
+  return (fix.length?`<div class="chips">${fix.map(chip).join("")}</div>`:"")+(rest.length?`<details class="more"${S.moreOpen?" open":""}><summary>다른 음식 ${rest.length}개</summary><div class="chips">${rest.map(chip).join("")}</div></details>`:"")}
 function pickHTML(){return `<div class="ps"><b>끼니</b>${SLOTS.map(s=>`<button data-a="slot" data-v="${s}" class="${s===S.slot?"on":""}">${s}</button>`).join("")}</div><div id="chips">${chipsHTML()}</div>`}
 function receipt(k){const ms=day(k).meals,T=tot(ms),{t}=target();let h="";if(!ms.length)h=`<p class="empty">아직 기록이 없어요. 음식을 누르면 여기 바로 찍혀요.</p>`;
   for(const s of SLOTS){const g=ms.filter(m=>m.slot===s);if(!g.length)continue;h+=`<div class="sl"><span>${s}</span><span class="num">${fmt(tot(g).k)}</span></div>`+g.map(m=>`<div class="li${m.id===S.pop?" pop":""}${eaten(m)?"":" plan"}"><button class="mck${eaten(m)?" on":""}" data-a="mitog" data-v="${esc(m.id)}" aria-label="먹음 표시"></button><span>${esc(m.name)} <small>${+m.qty!==1?"×"+esc(m.qty):""}</small>${eaten(m)?"":`<small class="pl">예정</small>`}</span><span class="num">${fmt(m.kcal)}</span><button data-a="rm" data-v="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button></div>`).join("")}
@@ -423,6 +430,12 @@ function saveEdit(){if(!E)return;const n=$("en").value.trim(),dt=$("ed").value,t
     else if(dt!==k){setDay(k,d=>{d.plan=d.plan.filter(x=>x.id!==id)});setDay(dt,d=>d.plan.push({...p,text:n,time:tm}))}
     else setDay(k,d=>{const q=d.plan.find(x=>x.id===id);if(q){q.text=n;q.time=tm}})}
   const D=parse(dt);closeEdit();render();toast(`${n} · ${D.getMonth()+1}/${D.getDate()}(${DOW[D.getDay()]})${tm?" "+tm:""}${every?" · "+recLabel(every):""}`)}
+document.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("more"))S.moreOpen=e.target.open},true);
+{const T=$("toast");let y0=null,dy=0;
+  T.addEventListener("touchstart",e=>{y0=e.touches[0].clientY;dy=0;T.style.transition="none"},{passive:true});
+  T.addEventListener("touchmove",e=>{if(y0===null)return;dy=Math.max(0,e.touches[0].clientY-y0);T.style.transform=`translate(-50%,${dy}px)`},{passive:true});
+  const end=()=>{if(y0===null)return;T.style.transition="";T.style.transform="";if(dy>24){clearTimeout(tT);T.classList.remove("on")}y0=null};
+  T.addEventListener("touchend",end);T.addEventListener("touchcancel",end)}
 function toast(msg,fn){$("tmsg").textContent=msg;undoFn=fn||null;$("tundo").hidden=!fn;$("toast").classList.add("on");clearTimeout(tT);tT=setTimeout(()=>$("toast").classList.remove("on"),5000)}
 function go(view,date){if(view==="set"&&S.view!=="set")prevView=S.view;S.view=view;if(date)S.date=date;S.inl=null;if(S.date===TODAY())S.slot=autoSlot();
   if(view!=="set")try{history.replaceState(null,"","#"+view)}catch(e){}render();$("sc").scrollTo({top:0});if(view==="week")toToday()}
