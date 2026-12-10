@@ -223,6 +223,8 @@ h2{font-size:18px;margin:34px 0 10px}
 .more{margin-top:12px}.more summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--mute);font-size:14px}
 .more summary::-webkit-details-marker{display:none}.more summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
 .more[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+/* In a Safari tab the floating toolbar covers the bottom: leave room to scroll content above it */
+.browser #sc{padding-bottom:120px}
 /* Edit sheets, styled like a settings list */
 .sheet{background:var(--card);padding:10px 20px calc(18px + env(safe-area-inset-bottom));gap:0;border-radius:28px 28px 0 0;transition:transform .2s}
 @media(min-width:700px){.sheet{border-radius:28px}}
@@ -259,6 +261,7 @@ h2{font-size:18px;margin:34px 0 10px}
 <script>
 {
 const P=[];
+try{if(!(matchMedia("(display-mode: standalone)").matches||navigator.standalone))document.documentElement.classList.add("browser")}catch(e){}
 const SLOTS=["아침","간식","점심","저녁"],QTYS=[0.5,1,1.5,2],DOW="일월화수목금토",WK="월화수목금토일";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
