@@ -171,14 +171,21 @@ const SEED=[
   ["s_innout_3x3","인앤아웃 3x3","1개 (추정치)",860,39,52,55],
   ["s_premier","프리미어 프로틴 쉐이크","1팩 11oz",160,4,30,3],
   ["s_chicken_pack","닭가슴살 팩","1팩 133g",210,10,27,3.5],
-  ["s_sweetpotato","고구마","1개 약 200g (추정치)",180,41,4,0],
-  ["s_chipotle_bowl","치폴레 치킨볼 (내 주문)","밥·파히타 많이, 치킨 추가, 또띠아",1240,160,86,33],
+  ["s_sweetpotato","고구마","1개 약 150g (추정치)",135,31,3,0],
+  ["s_chipotle_bowl","치폴레 치킨볼 반 그릇","내 주문의 절반",620,80,43,16.5],
   ["s_eggmcmuffin","에그 맥머핀","1개",310,30,17,13],
-  ["s_mccrispy2","디럭스 스파이시 맥크리스피 (패티 2장)","1개 (추정치)",800,61,47,42]
+  ["s_mccrispy2","디럭스 스파이시 맥크리스피 (패티 2장)","1개 (추정치)",800,61,47,42],
+  ["s_combo_breakfast","아침 고정 (고구마 2 + 닭가슴살)","누르면 아침에 기록",480,72,33,3.5,"아침"],
+  ["s_combo_snack","간식 고정 (쉐이크 + 고구마)","누르면 간식에 기록",295,35,33,3,"간식"]
 ];
+/* Corrections to earlier seeds, applied only if the user has not edited that food. */
+const UPD=[["s_sweetpotato",180,{unit:"1개 약 150g (추정치)",kcal:135,c:31,p:3,f:0}],["s_chipotle_bowl",1240,{name:"치폴레 치킨볼 반 그릇",unit:"내 주문의 절반",kcal:620,c:80,p:43,f:16.5}]];
 {const done=new Set(LS.get("meta:seeded")||[]);let ch=false;
-  for(const[id,name,unit,kcal,c,p,f]of SEED){if(done.has(id))continue;if(!S.uf[id]){S.uf[id]={id,name,unit,kcal,c,p,f,fav:true};LS.set("foods:"+id,S.uf[id])}done.add(id);ch=true}
+  for(const[id,name,unit,kcal,c,p,f,slot]of SEED){if(done.has(id))continue;if(!S.uf[id]){S.uf[id]={id,name,unit,kcal,c,p,f,fav:true,...(slot?{slot}:{})};LS.set("foods:"+id,S.uf[id])}done.add(id);ch=true}
   if(ch)LS.set("meta:seeded",[...done])}
+{const done=new Set(LS.get("meta:updated")||[]);let ch=false;
+  for(const[id,oldK,nv]of UPD){const k=id+":"+nv.kcal;if(done.has(k))continue;const cur=S.uf[id];if(cur&&cur.kcal===oldK){S.uf[id]={...cur,...nv};LS.set("foods:"+id,S.uf[id])}done.add(k);ch=true}
+  if(ch)LS.set("meta:updated",[...done])}
 
 /* ---------- storage ---------- */
 let DB=null,UID=null,ready=false;const pre=new Set(),Q={},busy={},fetched=new Set(),inflight=new Set();
@@ -334,8 +341,8 @@ function go(view,date){if(view==="set"&&S.view!=="set")prevView=S.view;S.view=vi
   if(view!=="set")try{history.replaceState(null,"","#"+view)}catch(e){}render();scrollTo({top:0})}
 function step(n){const d=parse(S.date);if(S.view==="week")S.date=shift(S.date,7*n);else if(S.view==="day")S.date=shift(S.date,n);else S.date=key(new Date(d.getFullYear(),d.getMonth()+n,1));S.inl=null;render()}
 function addMeal(id){const f=foods().find(x=>x.id===id);if(!f)return;const q=S.qty,k=S.date;
-  const m={id:uid(),fid:f.id,name:f.name,qty:q,slot:S.slot,kcal:Math.round(f.kcal*q),c:r1(f.c*q),p:r1(f.p*q),f:r1(f.f*q),t:Date.now()};
-  S.pop=m.id;setDay(k,d=>d.meals.push(m));toast(`${f.name} ${fmt(m.kcal)} kcal · ${S.slot}`,()=>setDay(k,d=>{d.meals=d.meals.filter(x=>x.id!==m.id)}))}
+  const sl=SLOTS.includes(f.slot)?f.slot:S.slot,m={id:uid(),fid:f.id,name:f.name,qty:q,slot:sl,kcal:Math.round(f.kcal*q),c:r1(f.c*q),p:r1(f.p*q),f:r1(f.f*q),t:Date.now()};
+  S.pop=m.id;setDay(k,d=>d.meals.push(m));toast(`${f.name} ${fmt(m.kcal)} kcal · ${sl}`,()=>setDay(k,d=>{d.meals=d.meals.filter(x=>x.id!==m.id)}))}
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v,k=b.dataset.k;if(b.tagName==="A")e.preventDefault();
   if(a==="view")go(v);else if(a==="open")go("day",v);else if(a==="set")go("set");else if(a==="back")go(prevView);
