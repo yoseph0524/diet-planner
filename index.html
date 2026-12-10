@@ -84,7 +84,7 @@ h2{font:700 20px/1.2 "Nunito","IBM Plex Sans KR",sans-serif;margin:28px 0 10px}
 .kc .kb{flex:1;max-width:180px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.kc .kb i{display:block;height:100%;background:var(--grn)}.kc .kb i.over{background:var(--ter)}
 .wk{max-width:760px}
 </style>
-<main class="wrap" id="body"></main>
+<div id="sc"><main class="wrap" id="body"></main>
 
 <style>
 .mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
@@ -130,7 +130,7 @@ h2{font:700 20px/1.2 "Nunito","IBM Plex Sans KR",sans-serif;margin:28px 0 10px}
 textarea{width:100%;min-height:90px;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font:14px/1.4 ui-monospace,monospace;color:inherit}
 .stat{font-size:12px;color:var(--mute);text-align:center;padding:30px 0 40px}
 </style>
-<p class="stat wrap" id="stat">기록은 이 폰 안에만 저장돼요 · ⋯ 메뉴에서 백업할 수 있어요</p>
+<p class="stat wrap" id="stat">기록은 이 폰 안에만 저장돼요 · ⋯ 메뉴에서 백업할 수 있어요</p></div>
 <div class="sh" id="sh" hidden><div class="shb" data-a="shclose"></div><form class="shp" id="ef" role="dialog" aria-modal="true" aria-label="할 일 수정">
   <h3>할 일 수정</h3>
   <label>이름<input id="en" required autocomplete="off"></label>
@@ -157,7 +157,18 @@ h2{margin:40px 0 16px}
 .sum{padding:clamp(22px,4vw,34px);gap:22px 40px;margin-top:12px;border-radius:28px}
 .ps{margin-top:14px;gap:8px}.chips{gap:10px;margin-top:10px}.chip{padding:10px 16px}
 .rc{padding:22px 24px;border-radius:24px}.li{padding:4px 0}
-.btn{margin-top:16px}.mg{gap:6px}.stat{padding:48px 0 56px}
+.btn{margin-top:16px}.mg{gap:6px}.stat{padding:40px 0 24px}
+/* Fixed header; the list scrolls in its own window that stops short of the bottom edge */
+html,body{height:100%}body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.hd{flex:none}.qhint{margin-bottom:10px}
+#sc{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;position:relative;margin-bottom:calc(env(safe-area-inset-bottom) + 34px)}
+.wk>.wd:first-child{padding-top:10px}
+/* Meals in the to-do list */
+.tk.ml .tt b{color:var(--acc)}
+.li{grid-template-columns:30px minmax(0,1fr) auto 36px}
+.li .mck{width:22px;height:22px;min-height:22px;border-radius:50%;border:2px solid var(--mute);padding:0;font-size:0}
+.li .mck.on{background:var(--grn);border-color:var(--grn)}
+.li.plan>span{color:var(--mute)}.li small.pl{color:var(--ter);margin-left:4px}
 </style>
 <script>
 {
@@ -235,7 +246,8 @@ function foods(){const o=[];for(const id in S.uf){const f=S.uf[id];if(f&&f.name&
 function target(){const s=S.settings;if(+s.man>0)return{t:+s.man};
   const b=10*s.w+6.25*s.h-5*s.age+(s.sex==="m"?5:-161),tdee=b*s.act,raw=tdee+({lose:-500,keep:0,lean:250,gain:400}[s.goal]||0),fl=s.sex==="m"?1500:1200;
   return{t:Math.round(Math.max(raw,fl)/10)*10,b,tdee,clamped:raw<fl,fl}}
-const tot=ms=>(ms||[]).reduce((a,m)=>({k:a.k+(+m.kcal||0),c:a.c+(+m.c||0),p:a.p+(+m.p||0),f:a.f+(+m.f||0)}),{k:0,c:0,p:0,f:0});
+const eaten=m=>m.done!==false;
+const tot=ms=>(ms||[]).filter(eaten).reduce((a,m)=>({k:a.k+(+m.kcal||0),c:a.c+(+m.c||0),p:a.p+(+m.p||0),f:a.f+(+m.f||0)}),{k:0,c:0,p:0,f:0});
 const recLabel=n=>n===1?"매일":n===7?"매주":n%7===0?n/7+"주마다":n+"일마다";
 function tasks(k){const d=day(k),out=d.plan.map(p=>({...p,kind:"p"}));
   for(const id in S.rc){const r=S.rc[id],dd=diff(r.start,k);if(dd>=0&&r.every>0&&dd%r.every===0)out.push({id:r.id,text:r.text,time:r.time||"",done:d.rdone.includes(r.id),kind:"r",every:r.every})}
@@ -280,8 +292,10 @@ function renderHead(){const d=parse(S.date),t=TODAY();$("ym").textContent=`${d.g
 function taskLi(k,x){return `<li class="tk${x.done?" done":""}${x.id===S.pop?" pop":""}"><button class="ck" data-a="tog" data-k="${k}" data-v="${esc(x.id)}" aria-label="완료 표시"></button><button class="tt" data-a="edit" data-k="${k}" data-v="${esc(x.id)}"><span>${x.time?`<b class="num">${esc(x.time)}</b>`:""}${esc(x.text)}</span>${x.kind==="r"?`<small>↻ ${recLabel(x.every)}</small>`:""}</button><button class="x" data-a="del" data-k="${k}" data-v="${esc(x.id)}" aria-label="삭제">×</button></li>`}
 function addRow(k){return S.inl===k?`<form class="inl" data-k="${k}"><input id="inl" placeholder="할 일 (예: 알바 오후 5시)" autocomplete="off" aria-label="할 일"></form>`:`<button class="addr" data-a="inl" data-v="${k}"><b>+</b>할 일 추가</button>`}
 function kcalRow(k){const T=tot(day(k).meals).k,{t}=target();return `<button class="kc" data-a="open" data-v="${k}"><span>식단</span><span class="kb"><i class="${T>t?"over":""}" style="width:${Math.min(100,T/t*100)}%"></i></span><span class="num">${T?fmt(T)+" kcal":"기록하기"}</span></button>`}
+function mealRows(k){const ms=day(k).meals;return SLOTS.map(s=>{const g=ms.filter(m=>m.slot===s);if(!g.length)return"";const all=g.every(eaten),kc=g.reduce((a,m)=>a+(+m.kcal||0),0);
+  return `<li class="tk ml${all?" done":""}"><button class="ck" data-a="mtog" data-k="${k}" data-v="${s}" aria-label="${s} 먹음 표시"></button><button class="tt" data-a="open" data-v="${k}"><span><b>${s}</b>${esc(g.map(m=>m.name.replace(/^(아침|간식|점심|저녁)\s*고정\s*\((.*)\)$/,"$2")).join(", "))}</span><small>${fmt(kc)} kcal${all?"":" · 먹으면 체크"}</small></button><span></span></li>`}).join("")}
 function vWeek(){const t=TODAY();return `<div class="wk">${visible().map(k=>{const d=parse(k),isT=k===t;
-  return `<section class="wd${isT?" tod":""}"><h3>${isT?`<i class="dn">${d.getDate()}</i>${DOW[d.getDay()]} <em>오늘</em>`:`${DOW[d.getDay()]} <span>${d.getDate()}</span>`}</h3>${kcalRow(k)}<ul class="tl">${tasks(k).map(x=>taskLi(k,x)).join("")}</ul>${addRow(k)}</section>`}).join("")}</div>`}
+  return `<section class="wd${isT?" tod":""}"><h3>${isT?`<i class="dn">${d.getDate()}</i>${DOW[d.getDay()]} <em>오늘</em>`:`${DOW[d.getDay()]} <span>${d.getDate()}</span>`}</h3>${kcalRow(k)}<ul class="tl">${mealRows(k)}${tasks(k).map(x=>taskLi(k,x)).join("")}</ul>${addRow(k)}</section>`}).join("")}</div>`}
 function vMonth(){const t=TODAY(),m=parse(S.date).getMonth(),{t:T}=target();
   return `<div class="mg">${[...WK].map(w=>`<div class="mh">${w}</div>`).join("")}${visible().map(k=>{const d=parse(k),ts=tasks(k),kc=tot(day(k).meals).k;
     return `<button class="mc${d.getMonth()!==m?" out":""}${k===t?" tod":""}" data-a="open" data-v="${k}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일"><span class="d">${d.getDate()}</span>${ts.slice(0,3).map(x=>`<span class="ln${x.done?" dn":""}">${esc(x.text)}</span>`).join("")}${ts.length>3?`<span class="ln">+${ts.length-3}</span>`:""}<span class="dots">${ts.slice(0,5).map(()=>"<i></i>").join("")}</span>${kc?`<span class="kk num${kc>T?" over":""}">${fmt(kc)}</span>`:""}</button>`}).join("")}</div><p class="note">날짜를 누르면 그날 식단과 할 일을 볼 수 있어요. 숫자는 그날 먹은 칼로리.</p>`}
@@ -293,14 +307,15 @@ function chipsHTML(){const q=($("q")?.value||"").trim(),m=matches();
   const fv=m.filter(f=>f.fav),rest=m.filter(f=>!f.fav);return (fv.length?`<p class="ct">자주 먹는 것</p><div class="chips">${fv.map(chip).join("")}</div>`:"")+(rest.length?`<p class="ct">${fv.length?"나머지":"내 음식"}</p><div class="chips">${rest.map(chip).join("")}</div>`:"")}
 function pickHTML(){return `<div class="ps"><b>끼니</b>${SLOTS.map(s=>`<button data-a="slot" data-v="${s}" class="${s===S.slot?"on":""}">${s}</button>`).join("")}</div><div id="chips">${chipsHTML()}</div>`}
 function receipt(k){const ms=day(k).meals,T=tot(ms),{t}=target();let h="";if(!ms.length)h=`<p class="empty">아직 기록이 없어요. 음식을 누르면 여기 바로 찍혀요.</p>`;
-  for(const s of SLOTS){const g=ms.filter(m=>m.slot===s);if(!g.length)continue;h+=`<div class="sl"><span>${s}</span><span class="num">${fmt(tot(g).k)}</span></div>`+g.map(m=>`<div class="li${m.id===S.pop?" pop":""}"><span>${esc(m.name)} <small>${+m.qty!==1?"×"+esc(m.qty):""}</small></span><span class="num">${fmt(m.kcal)}</span><button data-a="rm" data-v="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button></div>`).join("")}
-  return h+`<div class="rt"><div class="tot"><span>합계</span><span class="num">${fmt(T.k)} kcal</span></div><div class="note"><span>탄 · 단 · 지</span><span class="num">${fmt(T.c)} · ${fmt(T.p)} · ${fmt(T.f)} g</span></div></div>`}
+  for(const s of SLOTS){const g=ms.filter(m=>m.slot===s);if(!g.length)continue;h+=`<div class="sl"><span>${s}</span><span class="num">${fmt(tot(g).k)}</span></div>`+g.map(m=>`<div class="li${m.id===S.pop?" pop":""}${eaten(m)?"":" plan"}"><button class="mck${eaten(m)?" on":""}" data-a="mitog" data-v="${esc(m.id)}" aria-label="먹음 표시"></button><span>${esc(m.name)} <small>${+m.qty!==1?"×"+esc(m.qty):""}</small>${eaten(m)?"":`<small class="pl">예정</small>`}</span><span class="num">${fmt(m.kcal)}</span><button data-a="rm" data-v="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button></div>`).join("")}
+  const pl=ms.filter(m=>!eaten(m)).reduce((a,m)=>a+(+m.kcal||0),0);
+  return h+`<div class="rt"><div class="tot"><span>먹은 것 합계</span><span class="num">${fmt(T.k)} kcal</span></div><div class="note"><span>탄 · 단 · 지</span><span class="num">${fmt(T.c)} · ${fmt(T.p)} · ${fmt(T.f)} g</span></div>${pl?`<div class="note"><span>예정 (아직 안 먹음)</span><span class="num">${fmt(pl)} kcal</span></div>`:""}</div>`}
 function vDay(){const k=S.date,T=tot(day(k).meals),{t}=target(),left=t-T.k,over=left<0;
   const pT=Math.round(protK()*S.settings.w),fT=Math.round(t*.25/9),cT=Math.max(0,Math.round((t-pT*4-fT*9)/4));
   return `<div class="sum"><div><div class="l">${over?"목표 초과":"남은 칼로리"}</div><div class="big num${over?" over":""}">${fmt(Math.abs(left))}<small>kcal</small></div><div class="note">먹은 양 ${fmt(T.k)} / 목표 ${fmt(t)} kcal${S.settings.set?"":` · <a href="#" data-a="set">내 정보로 목표 맞추기</a>`}</div></div>
     <div>${[["탄수화물",T.c,cT],["단백질",T.p,pT],["지방",T.f,fT]].map(([n,v,g])=>`<div class="mr"><span>${n}</span><span class="t"><i style="width:${Math.min(100,g?v/g*100:0)}%"></i></span><span class="num">${fmt(v)} / ${fmt(g)}g</span></div>`).join("")}</div>
     <div class="bar"><i class="${over?"over":""}" style="width:${Math.min(100,T.k/t*100)}%"></i></div></div>
-  <div class="g2"><div><h2>할 일</h2><ul class="tl">${tasks(k).map(x=>taskLi(k,x)).join("")||""}</ul>${S.inl=k,addRow(k)}
+  <div class="g2"><div><h2>할 일</h2><ul class="tl">${mealRows(k)}${tasks(k).map(x=>taskLi(k,x)).join("")}</ul>${S.inl=k,addRow(k)}
     <h2>뭐 먹었어요?</h2><input class="srch" id="q" type="search" placeholder="예: 볶음밥 → Enter" autocomplete="off" aria-label="음식 검색">${pickHTML()}
     ${S.qf?`<form id="qf" class="fg qf"><label>이름<input id="qn" required placeholder="예: 편의점 볶음밥"></label><label>기준량<input id="qu" placeholder="1인분, 100g…"></label><label>칼로리 (kcal)<input id="qk" type="number" inputmode="decimal" required></label><label>탄수화물 (g)<input id="qc" type="number" inputmode="decimal"></label><label>단백질 (g)<input id="qp" type="number" inputmode="decimal"></label><label>지방 (g)<input id="qf2" type="number" inputmode="decimal"></label><button class="btn">저장</button><button type="button" class="btn" data-a="qfclose">닫기</button></form>`:`<button class="btn" data-a="newfood">+ 새 음식 등록</button>`}
     <p class="note">칼로리는 포장지나 매장 앱에 적힌 값으로 넣어 주세요. 저장한 음식은 ⋯ 메뉴의 내 음식에서 고치거나 지울 수 있어요.</p></div>
@@ -358,15 +373,18 @@ function saveEdit(){if(!E)return;const n=$("en").value.trim(),dt=$("ed").value,t
   const D=parse(dt);closeEdit();render();toast(`${n} · ${D.getMonth()+1}/${D.getDate()}(${DOW[D.getDay()]})${tm?" "+tm:""}${every?" · "+recLabel(every):""}`)}
 function toast(msg,fn){$("tmsg").textContent=msg;undoFn=fn||null;$("tundo").hidden=!fn;$("toast").classList.add("on");clearTimeout(tT);tT=setTimeout(()=>$("toast").classList.remove("on"),5000)}
 function go(view,date){if(view==="set"&&S.view!=="set")prevView=S.view;S.view=view;if(date)S.date=date;S.inl=null;if(S.date===TODAY())S.slot=autoSlot();
-  if(view!=="set")try{history.replaceState(null,"","#"+view)}catch(e){}render();scrollTo({top:0})}
+  if(view!=="set")try{history.replaceState(null,"","#"+view)}catch(e){}render();$("sc").scrollTo({top:0});if(view==="week")toToday()}
+function toToday(){const el=document.querySelector(".wd.tod");if(el)$("sc").scrollTop=Math.max(0,el.offsetTop-14)}
 function step(n){const d=parse(S.date);if(S.view==="week")S.date=shift(S.date,7*n);else if(S.view==="day")S.date=shift(S.date,n);else S.date=key(new Date(d.getFullYear(),d.getMonth()+n,1));S.inl=null;render()}
 function addMeal(id){const f=foods().find(x=>x.id===id);if(!f)return;const q=S.qty,k=S.date;
-  const sl=SLOTS.includes(f.slot)?f.slot:S.slot,m={id:uid(),fid:f.id,name:f.name,qty:q,slot:sl,kcal:Math.round(f.kcal*q),c:r1(f.c*q),p:r1(f.p*q),f:r1(f.f*q),t:Date.now()};
-  S.pop=m.id;setDay(k,d=>d.meals.push(m));toast(`${f.name} ${fmt(m.kcal)} kcal · ${sl}`,()=>setDay(k,d=>{d.meals=d.meals.filter(x=>x.id!==m.id)}))}
+  const sl=SLOTS.includes(f.slot)?f.slot:S.slot,m={id:uid(),fid:f.id,name:f.name,qty:q,slot:sl,done:k<=TODAY(),kcal:Math.round(f.kcal*q),c:r1(f.c*q),p:r1(f.p*q),f:r1(f.f*q),t:Date.now()};
+  S.pop=m.id;setDay(k,d=>d.meals.push(m));toast(`${f.name} ${fmt(m.kcal)} kcal · ${sl}${m.done?"":" · 예정"}`,()=>setDay(k,d=>{d.meals=d.meals.filter(x=>x.id!==m.id)}))}
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v,k=b.dataset.k;if(b.tagName==="A")e.preventDefault();
   if(a==="view")go(v);else if(a==="open")go("day",v);else if(a==="set")go("set");else if(a==="back")go(prevView);
-  else if(a==="prev")step(-1);else if(a==="next")step(1);else if(a==="today"){S.date=TODAY();render()}
+  else if(a==="prev")step(-1);else if(a==="next")step(1);else if(a==="today"){S.date=TODAY();render();if(S.view==="week")toToday();else $("sc").scrollTo({top:0})}
+  else if(a==="mtog")setDay(k,d=>{const g=d.meals.filter(m=>m.slot===v),all=g.every(eaten);g.forEach(m=>{m.done=!all})});
+  else if(a==="mitog")setDay(S.date,d=>{const m=d.meals.find(x=>x.id===v);if(m)m.done=!eaten(m)});
   else if(a==="edit")openEdit(k,v);else if(a==="shclose")closeEdit();
   else if(a==="shdel"){const{k:ek,id}=E||{};closeEdit();if(id)delTask(ek,id)}
   else if(a==="exp"){const blob=new Blob([backup()],{type:"application/json"}),u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="planner-backup-"+TODAY()+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("백업 파일을 저장했어요")}
@@ -406,7 +424,7 @@ if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWor
 try{navigator.storage?.persist?.()}catch(e){}
 addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["week","day","month"].includes(h)&&h!==S.view)go(h)});
 
-render();
+render();if(S.view==="week")toToday();
 }
 </script>
 </body>
