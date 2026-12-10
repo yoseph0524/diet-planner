@@ -165,6 +165,20 @@ const vh=(location.hash||"").slice(1);
 const S={view:["week","day","month"].includes(vh)?vh:"week",date:TODAY(),slot:autoSlot(),qty:1,pop:null,inl:null,focus:null,
   settings:{sex:"m",age:22,h:175,w:70,act:1.55,goal:"keep",man:0,set:false,...(LS.get("settings:me")||{})},uf:loadColl("foods"),rc:loadColl("recur"),days:{}};
 const bootSettings=!!LS.get("settings:me");
+/* Foods Yoseph asked to have ready in 내 음식. Each is added once; deleting one keeps it deleted. */
+const SEED=[
+  ["s_innout_dd","인앤아웃 더블더블","1개",610,41,37,34],
+  ["s_innout_3x3","인앤아웃 3x3","1개 (추정치)",860,39,52,55],
+  ["s_premier","프리미어 프로틴 쉐이크","1팩 11oz",160,4,30,3],
+  ["s_chicken_pack","닭가슴살 팩","1팩 133g",210,10,27,3.5],
+  ["s_sweetpotato","고구마","1개 약 200g (추정치)",180,41,4,0],
+  ["s_chipotle_bowl","치폴레 치킨볼 (내 주문)","밥·파히타 많이, 치킨 추가, 또띠아",1240,160,86,33],
+  ["s_eggmcmuffin","에그 맥머핀","1개",310,30,17,13],
+  ["s_mccrispy2","디럭스 스파이시 맥크리스피 (패티 2장)","1개 (추정치)",800,61,47,42]
+];
+{const done=new Set(LS.get("meta:seeded")||[]);let ch=false;
+  for(const[id,name,unit,kcal,c,p,f]of SEED){if(done.has(id))continue;if(!S.uf[id]){S.uf[id]={id,name,unit,kcal,c,p,f,fav:true};LS.set("foods:"+id,S.uf[id])}done.add(id);ch=true}
+  if(ch)LS.set("meta:seeded",[...done])}
 
 /* ---------- storage ---------- */
 let DB=null,UID=null,ready=false;const pre=new Set(),Q={},busy={},fetched=new Set(),inflight=new Set();
@@ -295,7 +309,7 @@ let undoFn=null,tT=0,prevView="week",E=null;
 function backup(){const data={};for(const k of LS.keys(""))data[k]=LS.get(k);return JSON.stringify({app:"diet-planner",v:1,at:new Date().toISOString(),data})}
 function restore(txt){let o;try{o=JSON.parse(txt)}catch(e){toast("백업 내용을 읽을 수 없어요");return}
   if(!o||o.app!=="diet-planner"||typeof o.data!=="object"){toast("이 앱의 백업 파일이 아니에요");return}
-  let n=0;for(const k in o.data){if(/^(settings|foods|days|recur):/.test(k)&&o.data[k]&&typeof o.data[k]==="object"){LS.set(k,o.data[k]);n++}}
+  let n=0;for(const k in o.data){if(/^(settings|foods|days|recur|meta):/.test(k)&&o.data[k]&&typeof o.data[k]==="object"){LS.set(k,o.data[k]);n++}}
   toast(`${n}개 항목을 불러왔어요`);setTimeout(()=>location.reload(),900)}
 function delTask(k,v){if(S.rc[v]){const r=S.rc[v];delete S.rc[v];save("recur",v,null);render();toast(`반복 일정 “${r.text}” 삭제`,()=>{S.rc[v]=r;save("recur",v,r);render()})}
   else{const d=day(k),i=d.plan.findIndex(p=>p.id===v);if(i<0)return;const p=d.plan[i];setDay(k,d=>d.plan.splice(i,1));toast("할 일 삭제",()=>setDay(k,d=>d.plan.splice(i,0,p)))}}
