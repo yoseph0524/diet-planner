@@ -211,6 +211,10 @@ h2{font-size:18px;margin:34px 0 10px}
 .srch{font-size:16px;min-height:48px;border-width:1.5px}
 .rc{padding:18px 20px}.sl{font-size:13px}.li{font-size:15px}
 .note{font-size:12px;line-height:1.6}
+/* Undo toast: fully off-screen and invisible when not showing */
+.toast{transition:transform .25s,opacity .25s,visibility 0s .25s}
+.toast:not(.on){transform:translate(-50%,calc(100% + 60px + env(safe-area-inset-bottom)));opacity:0;visibility:hidden;pointer-events:none}
+.toast.on{opacity:1;visibility:visible;transition:transform .25s,opacity .25s}
 /* Meals in the to-do list */
 .tk.ml .tt b{color:var(--acc)}
 .li{grid-template-columns:30px minmax(0,1fr) auto 36px}
