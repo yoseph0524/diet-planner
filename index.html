@@ -140,6 +140,10 @@ textarea{width:100%;min-height:90px;margin-top:12px;border:1px solid var(--line)
   <p class="note" id="enote"></p>
   <div class="bt"><button class="pr">저장</button><button type="button" data-a="shclose">닫기</button><button type="button" class="dl" data-a="shdel">삭제</button></div>
 </form></div>
+<div class="sh" id="msh" hidden><div class="shb" data-a="mclose"></div><div class="shp" role="dialog" aria-modal="true" aria-label="식단 수정">
+  <h3 id="mtitle">식단</h3><div id="mbody"></div>
+  <div class="bt"><button class="pr" data-a="mclose">완료</button><button type="button" class="dl" data-a="mdelall">이 끼니 전체 삭제</button></div>
+</div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button data-a="undo" id="tundo">되돌리기</button></div>
 
 <style>
@@ -216,6 +220,10 @@ h2{font-size:18px;margin:34px 0 10px}
 .more{margin-top:12px}.more summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--mute);font-size:14px}
 .more summary::-webkit-details-marker{display:none}.more summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
 .more[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+/* Meal sheet */
+.mlist{list-style:none;margin:0;padding:0}.mlist li{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:8px;align-items:center;min-height:48px;border-bottom:1px solid var(--line);font-size:16px}
+.mlist li button{min-height:40px;color:var(--mute);font-size:20px}
+#msh .shp .ct{margin:6px 0 0}#msh .ps{margin-top:6px}
 /* Undo toast: fully off-screen and invisible when not showing */
 .toast{transition:transform .25s,opacity .25s,visibility 0s .25s}
 .toast:not(.on){transform:translate(-50%,calc(100% + 60px + env(safe-area-inset-bottom)));opacity:0;visibility:hidden;pointer-events:none}
@@ -351,7 +359,7 @@ function taskLi(k,x){return `<li class="tk${x.done?" done":""}${x.id===S.pop?" p
 function addRow(k){return S.inl===k?`<form class="inl" data-k="${k}"><input id="inl" placeholder="할 일 (예: 알바 오후 5시)" autocomplete="off" aria-label="할 일"></form>`:`<button class="addr" data-a="inl" data-v="${k}"><b>+</b>할 일 추가</button>`}
 function kcalRow(k){const T=tot(day(k).meals).k,{t}=target();return `<button class="kc" data-a="open" data-v="${k}"><span>식단</span><span class="kb"><i class="${T>t?"over":""}" style="width:${Math.min(100,T/t*100)}%"></i></span><span class="num">${T?fmt(T)+" kcal":"기록하기"}</span></button>`}
 function mealRows(k){const ms=day(k).meals;return SLOTS.map(s=>{const g=ms.filter(m=>m.slot===s);if(!g.length)return"";const all=g.every(eaten),kc=g.reduce((a,m)=>a+(+m.kcal||0),0);
-  return `<li class="tk ml${all?" done":""}"><button class="ck" data-a="mtog" data-k="${k}" data-v="${s}" aria-label="${s} 먹음 표시"></button><button class="tt" data-a="open" data-v="${k}"><span><b>${s}</b>${esc(g.map(m=>m.name.startsWith(s)?m.name.slice(s.length).trim()||m.name:m.name).join(", "))}</span><small>${fmt(kc)} kcal${all?"":" · 먹으면 체크"}</small></button><span></span></li>`}).join("")}
+  return `<li class="tk ml${all?" done":""}"><button class="ck" data-a="mtog" data-k="${k}" data-v="${s}" aria-label="${s} 먹음 표시"></button><button class="tt" data-a="medit" data-k="${k}" data-v="${s}"><span><b>${s}</b>${esc(g.map(m=>m.name.startsWith(s)?m.name.slice(s.length).trim()||m.name:m.name).join(", "))}</span><small>${fmt(kc)} kcal${all?"":" · 먹으면 체크"}</small></button><span></span></li>`}).join("")}
 function vWeek(){const t=TODAY();return `<div class="wk">${visible().map(k=>{const d=parse(k),isT=k===t;
   return `<section class="wd${isT?" tod":""}"><h3>${isT?`<i class="dn">${d.getDate()}</i>${DOW[d.getDay()]} <em>오늘</em>`:`${DOW[d.getDay()]} <span>${d.getDate()}</span>`}</h3>${kcalRow(k)}<ul class="tl">${mealRows(k)}${tasks(k).map(x=>taskLi(k,x)).join("")}</ul>${addRow(k)}</section>`}).join("")}</div>`}
 function vMonth(){const t=TODAY(),m=parse(S.date).getMonth(),{t:T}=target();
@@ -441,6 +449,16 @@ function go(view,date){if(view==="set"&&S.view!=="set")prevView=S.view;S.view=vi
   if(view!=="set")try{history.replaceState(null,"","#"+view)}catch(e){}render();$("sc").scrollTo({top:0});if(view==="week")toToday()}
 function toToday(){const el=document.querySelector(".wd.tod");if(el)$("sc").scrollTop=Math.max(0,el.offsetTop-14)}
 function step(n){const d=parse(S.date);if(S.view==="week")S.date=shift(S.date,7*n);else if(S.view==="day")S.date=shift(S.date,n);else S.date=key(new Date(d.getFullYear(),d.getMonth()+n,1));S.inl=null;render()}
+let M=null;
+function mkMeal(f,k,slot){return{id:uid(),fid:f.id,name:f.name,qty:1,slot,done:k<=TODAY(),kcal:Math.round(f.kcal),c:r1(f.c),p:r1(f.p),f:r1(f.f),t:Date.now()}}
+function openMeal(k,slot){M={k,slot};renderMeal();$("toast").classList.remove("on");$("msh").hidden=false}
+function closeMeal(){$("msh").hidden=true;M=null}
+function renderMeal(){if(!M)return;const d=parse(M.k),g=day(M.k).meals.filter(m=>m.slot===M.slot),fs=foods();
+  $("mtitle").textContent=`${M.slot} · ${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})`;
+  const fix=fs.filter(f=>SLOTS.includes(f.slot)),rest=fs.filter(f=>!SLOTS.includes(f.slot)).sort((a,b)=>b.fav-a.fav);
+  $("mbody").innerHTML=(g.length?`<ul class="mlist">${g.map(m=>`<li><span>${esc(m.name)}</span><span class="num">${fmt(m.kcal)} kcal</span><button data-a="mdel" data-v="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button></li>`).join("")}</ul>`:`<p class="note">이 끼니에 음식이 없어요. 아래에서 골라 넣으세요.</p>`)
+   +`<p class="ct">끼니 옮기기</p><div class="ps">${SLOTS.map(x=>`<button data-a="mslot" data-v="${x}" class="${x===M.slot?"on":""}">${x}</button>`).join("")}</div>`
+   +`<p class="ct">음식 추가</p><div class="chips">${[...fix,...rest].map(f=>`<button class="chip" data-a="madd" data-v="${esc(f.id)}"><span>${esc(f.name)}</span></button>`).join("")}</div>`}
 function addMeal(id){const f=foods().find(x=>x.id===id);if(!f)return;const q=S.qty,k=S.date;
   const sl=SLOTS.includes(f.slot)?f.slot:S.slot,m={id:uid(),fid:f.id,name:f.name,qty:q,slot:sl,done:k<=TODAY(),kcal:Math.round(f.kcal*q),c:r1(f.c*q),p:r1(f.p*q),f:r1(f.f*q),t:Date.now()};
   S.pop=m.id;setDay(k,d=>d.meals.push(m));toast(`${f.name} ${fmt(m.kcal)} kcal · ${sl}${m.done?"":" · 예정"}`,()=>setDay(k,d=>{d.meals=d.meals.filter(x=>x.id!==m.id)}))}
@@ -450,6 +468,11 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b
   else if(a==="prev")step(-1);else if(a==="next")step(1);else if(a==="today"){S.date=TODAY();render();if(S.view==="week")toToday();else $("sc").scrollTo({top:0})}
   else if(a==="mtog")setDay(k,d=>{const g=d.meals.filter(m=>m.slot===v),all=g.every(eaten);g.forEach(m=>{m.done=!all})});
   else if(a==="mitog")setDay(S.date,d=>{const m=d.meals.find(x=>x.id===v);if(m)m.done=!eaten(m)});
+  else if(a==="medit")openMeal(k,v);else if(a==="mclose")closeMeal();
+  else if(a==="mdel"&&M){const{k:mk}=M,d=day(mk),i=d.meals.findIndex(m=>m.id===v);if(i<0)return;const m=d.meals[i];setDay(mk,dd=>dd.meals.splice(i,1));renderMeal();toast(`${m.name} 삭제`,()=>{setDay(mk,dd=>dd.meals.splice(i,0,m));renderMeal()})}
+  else if(a==="mslot"&&M){if(v===M.slot)return;const from=M.slot;setDay(M.k,d=>d.meals.forEach(m=>{if(m.slot===from)m.slot=v}));M.slot=v;renderMeal();toast(`${from} → ${v}로 옮김`)}
+  else if(a==="madd"&&M){const f=foods().find(x=>x.id===v);if(!f)return;const m=mkMeal(f,M.k,SLOTS.includes(f.slot)?f.slot:M.slot),mk=M.k;S.pop=m.id;setDay(mk,d=>d.meals.push(m));renderMeal();toast(`${f.name} 추가 · ${m.slot}`,()=>{setDay(mk,d=>{d.meals=d.meals.filter(x=>x.id!==m.id)});renderMeal()})}
+  else if(a==="mdelall"&&M){const{k:mk,slot}=M,before=day(mk).meals.slice();setDay(mk,d=>{d.meals=d.meals.filter(m=>m.slot!==slot)});closeMeal();toast(`${slot} 식단 삭제`,()=>setDay(mk,d=>{d.meals=before}))}
   else if(a==="edit")openEdit(k,v);else if(a==="shclose")closeEdit();
   else if(a==="shdel"){const{k:ek,id}=E||{};closeEdit();if(id)delTask(ek,id)}
   else if(a==="exp"){const blob=new Blob([backup()],{type:"application/json"}),u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="planner-backup-"+TODAY()+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("백업 파일을 저장했어요")}
@@ -482,6 +505,7 @@ document.addEventListener("input",e=>{const t=e.target;
   else if(t.closest("#sg")){S.settings={...S.settings,sex:$("ssex").value,age:+$("sage").value||22,h:+$("sh").value||170,w:+$("sw").value||65,act:+$("sact").value,goal:$("sgoal").value,man:+$("sman").value||0,set:true};save("settings","me",S.settings);renderGoal()}});
 document.addEventListener("keydown",e=>{if(e.target.id==="q"&&e.key==="Enter"){e.preventDefault();const m=matches();if(m.length&&e.target.value.trim()){e.target.value="";addMeal(m[0].id);S.focus="q"}}
   else if(e.key==="Escape"&&E)closeEdit();
+  else if(e.key==="Escape"&&M)closeMeal();
   else if(e.key==="Escape"&&S.inl){S.inl=null;render()}});
 document.addEventListener("change",e=>{if(e.target.id==="er")syncRep();
   else if(e.target.id==="impf"){const f=e.target.files?.[0];if(!f)return;f.text().then(restore)}});
