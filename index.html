@@ -203,6 +203,9 @@ const UPD=[["s_sweetpotato",180,{unit:"1개 약 150g (추정치)",kcal:135,c:31,
 {const done=new Set(LS.get("meta:updated")||[]);let ch=false;
   for(const[id,oldK,nv]of UPD){const k=id+":"+nv.kcal;if(done.has(k))continue;const cur=S.uf[id];if(cur&&cur.kcal===oldK){S.uf[id]={...cur,...nv};LS.set("foods:"+id,S.uf[id])}done.add(k);ch=true}
   if(ch)LS.set("meta:updated",[...done])}
+/* Yoseph's stated stats and goal (170cm, 63.6kg, lean bulk), applied once. */
+if(!LS.get("meta:profile1")){S.settings={...S.settings,age:S.settings.set?S.settings.age:22,h:170,w:63.6,goal:"lean",man:0,set:true};LS.set("settings:me",S.settings);LS.set("meta:profile1",1)}
+const protK=()=>["lean","gain"].includes(S.settings.goal)?2:1.6;
 
 /* ---------- storage ---------- */
 let DB=null,UID=null,ready=false;const pre=new Set(),Q={},busy={},fetched=new Set(),inflight=new Set();
@@ -230,7 +233,7 @@ async function syncColl(kind,obj){const s=await DB.collection("data/users/"+UID+
 /* ---------- model ---------- */
 function foods(){const o=[];for(const id in S.uf){const f=S.uf[id];if(f&&f.name&&!f.hidden&&f.kcal!=null)o.push({c:0,p:0,f:0,unit:"",...f,id})}return o}
 function target(){const s=S.settings;if(+s.man>0)return{t:+s.man};
-  const b=10*s.w+6.25*s.h-5*s.age+(s.sex==="m"?5:-161),tdee=b*s.act,raw=tdee+({lose:-500,keep:0,gain:300}[s.goal]||0),fl=s.sex==="m"?1500:1200;
+  const b=10*s.w+6.25*s.h-5*s.age+(s.sex==="m"?5:-161),tdee=b*s.act,raw=tdee+({lose:-500,keep:0,lean:250,gain:400}[s.goal]||0),fl=s.sex==="m"?1500:1200;
   return{t:Math.round(Math.max(raw,fl)/10)*10,b,tdee,clamped:raw<fl,fl}}
 const tot=ms=>(ms||[]).reduce((a,m)=>({k:a.k+(+m.kcal||0),c:a.c+(+m.c||0),p:a.p+(+m.p||0),f:a.f+(+m.f||0)}),{k:0,c:0,p:0,f:0});
 const recLabel=n=>n===1?"매일":n===7?"매주":n%7===0?n/7+"주마다":n+"일마다";
@@ -293,7 +296,7 @@ function receipt(k){const ms=day(k).meals,T=tot(ms),{t}=target();let h="";if(!ms
   for(const s of SLOTS){const g=ms.filter(m=>m.slot===s);if(!g.length)continue;h+=`<div class="sl"><span>${s}</span><span class="num">${fmt(tot(g).k)}</span></div>`+g.map(m=>`<div class="li${m.id===S.pop?" pop":""}"><span>${esc(m.name)} <small>${+m.qty!==1?"×"+esc(m.qty):""}</small></span><span class="num">${fmt(m.kcal)}</span><button data-a="rm" data-v="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button></div>`).join("")}
   return h+`<div class="rt"><div class="tot"><span>합계</span><span class="num">${fmt(T.k)} kcal</span></div><div class="note"><span>탄 · 단 · 지</span><span class="num">${fmt(T.c)} · ${fmt(T.p)} · ${fmt(T.f)} g</span></div></div>`}
 function vDay(){const k=S.date,T=tot(day(k).meals),{t}=target(),left=t-T.k,over=left<0;
-  const pT=Math.round(1.6*S.settings.w),fT=Math.round(t*.25/9),cT=Math.max(0,Math.round((t-pT*4-fT*9)/4));
+  const pT=Math.round(protK()*S.settings.w),fT=Math.round(t*.25/9),cT=Math.max(0,Math.round((t-pT*4-fT*9)/4));
   return `<div class="sum"><div><div class="l">${over?"목표 초과":"남은 칼로리"}</div><div class="big num${over?" over":""}">${fmt(Math.abs(left))}<small>kcal</small></div><div class="note">먹은 양 ${fmt(T.k)} / 목표 ${fmt(t)} kcal${S.settings.set?"":` · <a href="#" data-a="set">내 정보로 목표 맞추기</a>`}</div></div>
     <div>${[["탄수화물",T.c,cT],["단백질",T.p,pT],["지방",T.f,fT]].map(([n,v,g])=>`<div class="mr"><span>${n}</span><span class="t"><i style="width:${Math.min(100,g?v/g*100:0)}%"></i></span><span class="num">${fmt(v)} / ${fmt(g)}g</span></div>`).join("")}</div>
     <div class="bar"><i class="${over?"over":""}" style="width:${Math.min(100,T.k/t*100)}%"></i></div></div>
@@ -309,9 +312,9 @@ function vSet(){const s=S.settings,fs=foods().sort((a,b)=>b.fav-a.fav||a.name.lo
     <label>성별<select id="ssex">${opt(s.sex,[["m","남"],["f","여"]])}</select></label><label>나이<input id="sage" type="number" inputmode="numeric" value="${esc(s.age)}"></label>
     <label>키 (cm)<input id="sh" type="number" inputmode="decimal" value="${esc(s.h)}"></label><label>몸무게 (kg)<input id="sw" type="number" inputmode="decimal" value="${esc(s.w)}"></label>
     <label>활동량<select id="sact">${opt(s.act,[[1.2,"거의 안 움직임"],[1.375,"가벼운 운동 주 1–3회"],[1.55,"운동 주 3–5회"],[1.725,"운동 주 6–7회"]])}</select></label>
-    <label>목표<select id="sgoal">${opt(s.goal,[["lose","감량 (−500)"],["keep","유지"],["gain","증량 (+300)"]])}</select></label>
+    <label>목표<select id="sgoal">${opt(s.goal,[["lose","감량 (−500)"],["keep","유지"],["lean","린 매스업 (+250)"],["gain","벌크업 (+400)"]])}</select></label>
     <label>직접 입력 (kcal)<input id="sman" type="number" inputmode="numeric" placeholder="비우면 자동" value="${+s.man>0?esc(s.man):""}"></label></div>
-    <div class="out" id="gout"></div><p class="note">Mifflin-St Jeor 공식 추정치예요. 단백질 목표는 체중 1kg당 1.6g, 지방은 목표의 25%.</p>
+    <div class="out" id="gout"></div><p class="note">Mifflin-St Jeor 공식 추정치예요. 단백질 목표는 체중 1kg당 1.6g(린 매스업·벌크업일 때 2g), 지방은 목표의 25%.</p>
     <h2>반복 일정</h2>${rs.length?`<ul class="fl">${rs.map(r=>`<li class="fr" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(r.text)} <small>${r.time?esc(r.time)+" · ":""}${recLabel(r.every)} · ${esc(r.start)}부터</small></span><button class="sm" data-a="rdel" data-v="${esc(r.id)}">삭제</button></li>`).join("")}</ul>`:`<p class="note">“알바 매주 토 오전 10시”처럼 쓰면 반복 일정이 생겨요.</p>`}
     <h2>백업</h2><p class="note">기록은 이 폰의 브라우저 저장소에만 있어요. 폰을 바꾸거나 앱을 지우기 전에 백업 파일을 저장해 두세요.</p>
     <div class="bt2"><button class="btn" data-a="exp">백업 파일 저장</button><button class="btn" data-a="cpy">백업 내용 복사</button><label class="btn imp">백업 불러오기<input type="file" id="impf" accept="application/json,.json,text/plain" hidden></label></div>
